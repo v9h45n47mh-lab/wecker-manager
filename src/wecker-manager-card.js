@@ -361,7 +361,7 @@ class MusicManagerAlarmCardEditor extends HTMLElement {
         const owner=this._config.owner_id;
         const response=await this._hass.callWS({type:'wecker_manager/card',action:'catalog',...(owner?{owner_id:owner}:{})});
         if(epoch!==this._epoch||owner!==this._config.owner_id){this._again=true;return;}
-        const catalog=Object.fromEntries(['accounts','speakers','covers','lights','calendars','shared_days','hue_scenes'].map(kind=>[kind,list(response?.[kind])]));
+        const catalog=Object.fromEntries(['accounts','speakers','covers','lights','calendars','scripts','shared_days','hue_scenes'].map(kind=>[kind,list(response?.[kind])]));
         this._catalog=catalog;
         const c=this._config;
         if(owner&&(!record.exists||this._editingCard)){
