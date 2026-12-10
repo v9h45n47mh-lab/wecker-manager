@@ -1,9 +1,9 @@
 {
-  "version": "1.14.1",
+  "version": "1.15.0",
   "ui_version": "1.4.1",
   "ui_source_commit": "393474e75869ba79195d800624a5a793a51fe2c4",
   "files": {
-    "wecker-manager-card.js": "0f8dfd6ba9d748b3eb16cfc141d50c90272693f28208236ff5dff0fac44dbd80",
+    "wecker-manager-card.js": "31cc56d6909397e3511292085b04b24d06c8dd777112c88a92232b6e207d73cf",
     "LICENSES.txt": "c8542c521031ad9add83d52e97de0ef2c0e8a050b9110835032dfd7debf16c5a"
   }
 }
