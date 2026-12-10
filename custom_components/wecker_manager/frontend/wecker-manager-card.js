@@ -1,4 +1,4 @@
-/* Wecker 1.16.0 | MIT | HA UI Kit 1.4.1 bundled unchanged */
+/* Wecker 1.16.1 | MIT | HA UI Kit 1.4.1 bundled unchanged */
 const WeckerManagerUI=(()=>{
 /* HA UI Kit 1.4.1 | MIT | Source priority: Shutter, Light, Essensplaner, Haushalt, Spuelmaschine, Access */
 const UI_VERSION = "1.4.1";
@@ -590,7 +590,7 @@ function releaseFamilyAccess(host){host._familyAccessUnsub?.();host._familyAcces
 
 const {UI_CSS, icon, navigation, row, section, button, iconButton, filterButton, toggle, dialog, confirmDialog, field, selectField, rangeControl, multiSelect, whiteTemperatureControl, colourPicker, weekdayPicker, notice, loadingState, versionInfo, bindUI, escapeHtml} = WeckerManagerUI;
 
-const CARD_VERSION='1.16.0';
+const CARD_VERSION='1.16.1';
 const diagnosticsAdmin = user => Boolean(user&&(user.is_admin||user.is_owner));
 const failureDescription = item => [item.action,item.playback?.source,item.playback?.title,item.playback?.stage,item.error_type==='MediaNotFoundError'?'Music Assistant hat die gewählte Weckmusik nicht gefunden. Bitte die Weckmusik in dieser Weckerkarte neu auswählen und testen.':item.message,item.error_type,item.entity_id].filter(Boolean).join(' · ');
 
@@ -938,7 +938,7 @@ class MusicManagerAlarmCardEditor extends HTMLElement {
         const owner=this._config.owner_id;
         const response=await this._hass.callWS({type:'wecker_manager/card',action:'catalog',...(owner?{owner_id:owner}:{})});
         if(epoch!==this._epoch||owner!==this._config.owner_id){this._again=true;return;}
-        const catalog=Object.fromEntries(['accounts','speakers','covers','lights','calendars','shared_days','hue_scenes'].map(kind=>[kind,list(response?.[kind])]));
+        const catalog=Object.fromEntries(['accounts','speakers','covers','lights','calendars','scripts','shared_days','hue_scenes'].map(kind=>[kind,list(response?.[kind])]));
         this._catalog=catalog;
         const c=this._config;
         if(owner&&(!record.exists||this._editingCard)){
