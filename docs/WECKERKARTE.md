@@ -1,4 +1,6 @@
-# Weckerkarte 1.14.1
+# Weckerkarte 1.15.0
+
+Für Lichtsignale und andere Automationen stehen pro Wecker und Tagestyp native HA-Binärsensoren zur Verfügung. Sie spiegeln **An/Aus** aus der Karte, auch für vorhandene Wecker von Maximilian und Paul. [Statusentitäten und YAML-Beispiele](STATUS_ENTITAETEN.md).
 
 Die Integration führt Wecker zentral in Home Assistant aus. Dashboardkarten zeigen und ändern die zentral gespeicherten Daten. Der separat installierte Music Manager liefert die persönliche Musikauswahl.
 

@@ -138,7 +138,8 @@ class WakeCardTests(IsolatedAsyncioTestCase):
         hass.data['lovelace']=NS(dashboards={None:NS(mode='storage',config=None,async_load=AsyncMock(side_effect=dashboard))})
         def update(entry, *, options):
             entry.options = options
-        hass.config_entries = NS(async_update_entry=Mock(side_effect=update))
+        hass.config_entries = NS(async_update_entry=Mock(side_effect=update),
+            async_forward_entry_setups=AsyncMock(), async_unload_platforms=AsyncMock(return_value=True))
         states = {}
         def state(entity_id, value='off', **attrs):
             states[entity_id] = NS(entity_id=entity_id, state=value, attributes={'friendly_name':entity_id, **attrs})
@@ -599,6 +600,7 @@ class WakeCardTests(IsolatedAsyncioTestCase):
             self.assertTrue(await package.async_setup_entry(hass,entry))
             self.assertEqual(entry.title,'Wecker')
             self.assertEqual(entry.options,saved)
+            hass.config_entries.async_forward_entry_setups.assert_awaited_once_with(entry,['binary_sensor'])
             entry.title='Schlafzimmer'
             hass.config_entries.async_update_entry.reset_mock()
             self.assertTrue(await package.async_setup_entry(hass,entry))
