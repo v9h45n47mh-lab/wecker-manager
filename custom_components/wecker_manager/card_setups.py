@@ -16,7 +16,7 @@ CONFIG_FIELDS = ("alarm_id", "card_id", "owner_id", "speakers", "covers", "light
 
 
 def payload(config):
-    return {key: deepcopy(config[key]) for key in CONFIG_FIELDS if key in config and (key != "hue_scene" or config[key])}
+    return {key: deepcopy(config[key]) for key in CONFIG_FIELDS if key in config and (key not in {"hue_scene", "signal_day", "signal_script"} or config[key])}
 
 
 def current_version(record):
