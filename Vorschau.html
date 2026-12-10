@@ -5,7 +5,7 @@ body{margin:0;padding:20px 12px;background:#f3f5f7;--primary-color:#03a9f4;--pri
 body.dark{background:#10151c;--primary-text-color:#f2f4f6;--secondary-text-color:#b2bcc8;--card-background-color:#1b222c;--ha-card-background:#1b222c;--secondary-background-color:#252f3b;--divider-color:#394451}
 main{max-width:540px;margin:auto}#editor{margin-top:20px}button#theme{display:block;margin:0 auto 12px;padding:8px 16px}
 </style><button id="theme">Hell / Dunkel</button><main><div id="card"></div><div id="editor"></div></main>
-<script type="module">/* Wecker 1.15.0 | MIT | HA UI Kit 1.4.1 bundled unchanged */
+<script type="module">/* Wecker 1.16.0 | MIT | HA UI Kit 1.4.1 bundled unchanged */
 const WeckerManagerUI=(()=>{
 /* HA UI Kit 1.4.1 | MIT | Source priority: Shutter, Light, Essensplaner, Haushalt, Spuelmaschine, Access */
 const UI_VERSION = "1.4.1";
@@ -597,7 +597,7 @@ function releaseFamilyAccess(host){host._familyAccessUnsub?.();host._familyAcces
 
 const {UI_CSS, icon, navigation, row, section, button, iconButton, filterButton, toggle, dialog, confirmDialog, field, selectField, rangeControl, multiSelect, whiteTemperatureControl, colourPicker, weekdayPicker, notice, loadingState, versionInfo, bindUI, escapeHtml} = WeckerManagerUI;
 
-const CARD_VERSION='1.15.0';
+const CARD_VERSION='1.16.0';
 const diagnosticsAdmin = user => Boolean(user&&(user.is_admin||user.is_owner));
 const failureDescription = item => [item.action,item.playback?.source,item.playback?.title,item.playback?.stage,item.error_type==='MediaNotFoundError'?'Music Assistant hat die gewählte Weckmusik nicht gefunden. Bitte die Weckmusik in dieser Weckerkarte neu auswählen und testen.':item.message,item.error_type,item.entity_id].filter(Boolean).join(' · ');
 
@@ -607,7 +607,7 @@ const executionError = (data,timeZone,admin=false,busy=false) => {
   const report=data.execution_error;
   if(!report||report.summary!==data.error||!Array.isArray(report.failures))return notice(data.error,{error:true})+acknowledge;
   const when=new Date(report.at);
-  const context=[report.day_name,report.phase==='sunrise'?'Sonnenaufgang':'Wecken',Number.isFinite(when.getTime())?when.toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short',...(timeZone?{timeZone}:{})}):''].filter(Boolean).join(' · ');
+  const context=[report.day_name,report.phase?.startsWith('signal-')?'Lichtsignal':report.phase==='sunrise'?'Sonnenaufgang':'Wecken',Number.isFinite(when.getTime())?when.toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short',...(timeZone?{timeZone}:{})}):''].filter(Boolean).join(' · ');
   return notice(data.error,{error:true})+section({id:'wake-error-details',title:'Fehlerdetails',expanded:true,content:notice(context)+report.failures.map(item=>row({title:item.name||item.entity_id,description:failureDescription(item)})).join('')})+acknowledge;
 };
 
@@ -641,7 +641,7 @@ const copy = value => JSON.parse(JSON.stringify(value));
 const list = value => Array.isArray(value)?value:[];
 const freshId = () => 'wake_'+(globalThis.crypto?.randomUUID?.().replaceAll('-','')||Date.now().toString(36)+Math.random().toString(36).slice(2));
 const emptyConfig = () => ({type:'custom:wecker-manager-card',alarm_id:freshId(),card_id:freshId(),owner_id:'',speakers:[],covers:[],lights:[],calendar_entity:'',sunrise_minutes:0,days:[]});
-const fixed = config => ({card_id:config.card_id,alarm_id:config.alarm_id,owner_id:config.owner_id||'',speakers:config.speakers||[],covers:config.covers||[],lights:config.lights||[],calendar_entity:config.calendar_entity||'',sunrise_minutes:config.sunrise_minutes||0,hue_scene:config.hue_scene||''});
+const fixed = config => ({card_id:config.card_id,alarm_id:config.alarm_id,owner_id:config.owner_id||'',speakers:config.speakers||[],covers:config.covers||[],lights:config.lights||[],calendar_entity:config.calendar_entity||'',sunrise_minutes:config.sunrise_minutes||0,signal_script:config.signal_script||'',signal_day:config.signal_day||'',hue_scene:config.hue_scene||''});
 const canonical = value => Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const same = (a,b) => JSON.stringify(canonical(fixed(a)))===JSON.stringify(canonical(fixed(b)));
 const message = error => String(error?.message||error?.code||error);
@@ -795,13 +795,17 @@ class MusicManagerAlarmCard extends HTMLElement {
       const kind=day.id,item=d.types[kind],sunrise=sunriseMinutes(d,kind,this._config);
       const durations=[...new Set([0,5,10,15,20,30,sunrise])].sort((a,b)=>a-b);
       const light=selectField({id:kind==='schultag'?'wake-sunrise-setting':'wake-sunrise-'+kind,label:'Sonnenaufgang',value:String(sunrise),disabled:!available&&!sunrise,options:durations.map(n=>({value:String(n),label:n?`${n} Minuten vor der Weckzeit`:'Aus'})),hint:available?'Die zugeordneten dimmbaren Lichter werden bis zur Weckzeit aufgeblendet.':'Hierfür wird eine zugeordnete dimmbare Lampe benötigt.'}).replace('<select ',`<select data-wake-sunrise="${escapeHtml(kind)}" `);
-      return section({id:`presets-${kind}`,title:dayTitle(day),content:light+`<div><p class="hint">Bis zu drei Schnellzeiten</p>${item.presets.map((time,slot)=>`<div class="wake-preset-line">${button({label:time,action:'preset-edit',data:{kind,slot}})}${iconButton({icon:'trash',label:`Schnellzeit ${time} entfernen`,action:'preset-remove',data:{kind,slot}})}</div>`).join('')}${item.presets.length<3?button({label:'Zeit hinzufügen',icon:'add',action:'preset-add',data:{kind}}):''}</div>`});
+      return section({id:`presets-${kind}`,title:dayTitle(day),content:light+(this._data.binding?.signal_script&&this._data.binding.signal_day===kind?'<p class="hint">Lichtsignale nach dem Schultagswecker. Leere Zeiten werden übersprungen.</p>'+[0,1,2].map(slot=>field({id:'signal-time-'+slot,type:'time',label:'Lichtsignal '+(slot+1),value:d.signal_times?.[slot]||''})).join(''):'')+`<div><p class="hint">Bis zu drei Schnellzeiten</p>${item.presets.map((time,slot)=>`<div class="wake-preset-line">${button({label:time,action:'preset-edit',data:{kind,slot}})}${iconButton({icon:'trash',label:`Schnellzeit ${time} entfernen`,action:'preset-remove',data:{kind,slot}})}</div>`).join('')}${item.presets.length<3?button({label:'Zeit hinzufügen',icon:'add',action:'preset-add',data:{kind}}):''}</div>`});
     }).join('')+((this._hass?.user?.is_admin||this._familyAccess?.manage)?button({label:'Gesamte Karte bearbeiten',icon:'edit',action:'edit-card'})+button({label:'Tagestypen verwalten',icon:'menu',action:'manage-templates'})+button({label:'Wecker verwalten',icon:'menu',action:'manage-alarms'}):'')+versionInfo({frontend:CARD_VERSION,backend:this._data.version,ui:'1.4.1',label:'Wecker'});
   }
   async _changeCardField(event){
     const element=event.target;
     if(this._draftPlayback&&element.id==='wake-playback-mode'){this._draftPlayback.mode=element.value;this._settings();return;}
     if(this._draftPlayback&&element.id==='wake-playback-minutes'){this._draftPlayback.minutes=Number(element.value);return;}
+    if(this._draft&&element.id.startsWith('signal-time-')){
+      this._draft.signal_times=[0,1,2].map(slot=>this.shadowRoot.getElementById('signal-time-'+slot).value).filter(Boolean);
+      return;
+    }
     if(element.dataset.wakeSunrise&&this._draft){const kind=element.dataset.wakeSunrise;this._draft.types[kind].sunrise_minutes=Number(element.value);if(kind==='schultag')this._draft.sunrise_minutes=Number(element.value);return;}
   }
   _openTime(kind,slot=null){
@@ -999,7 +1003,9 @@ class MusicManagerAlarmCardEditor extends HTMLElement {
     if(this._step===1)return selectField({id:'wake-owner',label:'Musikkonto',value:c.owner_id,required:true,options:[{value:'',label:'Musikkonto auswählen'},...cat.accounts]})+
       (c.owner_id?row({title:'Musikboxen',description:c.speakers.length?`${c.speakers.length} ausgewählt`:'Wähle mindestens eine Box.',trailing:button({label:c.speakers.length?'Auswahl ändern':'Boxen auswählen',action:'picker-open',data:{kind:'speakers'}})})+this._selected('speakers'):'<p class="hint">Wähle zuerst dein Musikkonto. Danach stehen die dafür freigegebenen Boxen zur Auswahl.</p>');
     if(this._step===2)return row({title:'Gewählte Rollläden',description:c.covers.length?`${c.covers.length} ausgewählt`:'Dein Wecker funktioniert auch ohne Rollläden.',trailing:button({label:c.covers.length?'Auswahl ändern':'Rollläden auswählen',action:'picker-open',data:{kind:'covers'}})})+this._selected('covers');
-    if(this._step===3)return row({title:'Gewählte Lichter',description:c.lights.length?`${c.lights.length} ausgewählt`:'Dein Wecker funktioniert auch ohne Licht.',trailing:button({label:c.lights.length?'Auswahl ändern':'Lichter auswählen',action:'picker-open',data:{kind:'lights'}})})+(c.hue_scene?notice('Die bisherige gemeinsame Hue-Szene bleibt erhalten. Zum individuellen Einstellen zuerst auf Einzelwerte wechseln.')+button({label:'Auf Einzelwerte wechseln',action:'clear-legacy-scene'}):'')+this._selected('lights');
+    if(this._step===3)return row({title:'Gewählte Lichter',description:c.lights.length?`${c.lights.length} ausgewählt`:'Dein Wecker funktioniert auch ohne Licht.',trailing:button({label:c.lights.length?'Auswahl ändern':'Lichter auswählen',action:'picker-open',data:{kind:'lights'}})})+(c.hue_scene?notice('Die bisherige gemeinsame Hue-Szene bleibt erhalten. Zum individuellen Einstellen zuerst auf Einzelwerte wechseln.')+button({label:'Auf Einzelwerte wechseln',action:'clear-legacy-scene'}):'')+this._selected('lights')+
+      selectField({id:'setup-signal-script',label:'Skript für das Lichtsignal',value:c.signal_script||'',options:[{value:'',label:'Ohne Lichtsignal'},...(this._catalog.scripts||[]).map(s=>({value:s.id,label:s.label}))]})+
+      (c.signal_script?selectField({id:'setup-signal-day',label:'Tagestyp für den Schultagswecker',value:c.signal_day||'',options:[{value:'',label:'Schultag auswählen'},...c.days.map(d=>({value:d.id,label:dayName(d)}))],hint:'Die bis zu drei Uhrzeiten legst du in den Wecker-Einstellungen fest.'}):'');
     const account=cat.accounts.find(i=>i.value===c.owner_id)?.label||'Kein Konto';
     const summary=(title,description,step)=>row({title,description,trailing:button({label:'Ändern',action:'setup-go',data:{step}})});
     return (this._replaces?notice('Diese Neuanlage ersetzt die bisherige Karte für diesen Wecker.'): '')+
@@ -1129,6 +1135,8 @@ class MusicManagerAlarmCardEditor extends HTMLElement {
     if(id==='setup-shared-day'){this._sharedChoice=value;this._render();return;}
     if(this._locked&&!this._managingDays&&!this._editingCard)return;
     if(id.startsWith('day-')&&this._dayEdit){const keys={'day-name':'name','day-icon':'icon','day-music':'music_mode','day-calendar':'calendar_entity','day-calendar-mode':'calendar_mode'};if(id==='day-confirm')this._dayEdit.confirm_disable=value==='confirm';else if(id==='day-name')this._setDayName(value);else if(id==='day-display-name'){this._dayEdit.display_name=value;this._displayLinked=false;}else if(keys[id])this._dayEdit[keys[id]]=value;if(id==='day-icon')this.shadowRoot.getElementById('day-icon-preview').setAttribute('icon',value);if(id==='day-calendar'){this.shadowRoot.getElementById('day-calendar-condition').hidden=!value;this.shadowRoot.getElementById('day-calendar-mode').disabled=!value;}return;}
+    if(id==='setup-signal-script'){c.signal_script=value;if(!value)c.signal_day='';this._emit();this._render();return;}
+    if(id==='setup-signal-day'){c.signal_day=value;this._emit();return;}
     if(id==='wake-name'){c.name=value;this._emit();}
     else if(id==='setup-hue-scene'&&this._edit){if(value)this._edit.value.hue_scene=value;else delete this._edit.value.hue_scene;this._renderDevice();}
     else if(id==='wake-hue-scene'){c.hue_scene=value;this._emit();this._render();}
@@ -1352,6 +1360,7 @@ if(new URLSearchParams(location.search).has('real_music'))await import('/test-mu
 if(!customElements.get('music-manager-alarm-row'))customElements.define('music-manager-alarm-row',class extends HTMLElement{constructor(){super();this.attachShadow({mode:'open'});}setConfig(config){this.config=config;this.shadowRoot.innerHTML='<div style=\"padding:10px 0;border-bottom:1px solid var(--divider-color);color:var(--primary-text-color)\"><strong>Weckmusik</strong><div style=\"font-size:12px;color:var(--secondary-text-color)\">TOP STRIKER</div></div>';}set hass(value){this._hass=value}});
 const clone=value=>JSON.parse(JSON.stringify(value));
 const config={type:'custom:wecker-manager-card',name:'Maximilians Wecker',alarm_id:'m_wecker_schultag',card_id:'max_card',owner_id:'max',speakers:['media_player.max','media_player.dress'],covers:[{entity_id:'cover.max',position:100},{entity_id:'cover.dress',position:65}],lights:[{entity_id:'light.max',brightness:80,color_mode:'temperature',kelvin:2700},{entity_id:'light.dress',brightness:40,color_mode:'colour',rgb:[255,150,50]}],calendar_entity:'calendar.school',sunrise_minutes:5};
+if(new URLSearchParams(location.search).has("signals"))Object.assign(config,{signal_day:"schultag",signal_script:"script.max_lichtsignal"});
 const settings={volume:10,sunrise_minutes:5,types:{schultag:{time:'06:12',enabled:true,music:true,presets:['05:55','06:15']},wochenende:{time:'08:00',enabled:true,music:false,presets:['09:00','10:00','11:00']},ferien:{time:'10:00',enabled:true,music:false,presets:['09:00','10:00','11:00']}}};
 const item=(id,label,attributes={})=>({id,label,description:id,attributes});
 const catalog={accounts:[{value:'max',label:'Maximilian'},{value:'paul',label:'Paul'}],speakers:[item('media_player.max','Maximilian'),item('media_player.dress','Ankleide')],covers:[item('cover.max','Maximilian',{supported_features:15}),item('cover.dress','Ankleide',{supported_features:15})],lights:[item('light.max','Deckenlicht',{supported_color_modes:['color_temp'],min_color_temp_kelvin:2000,max_color_temp_kelvin:6500}),item('light.dress','Bettlicht',{supported_color_modes:['rgb']})],calendars:[item('calendar.school','Schulfreie Tage'),item('calendar.work','Arbeitstage')]};
@@ -1361,7 +1370,7 @@ const records=new Map(),dashboardRefs=new Set([config.alarm_id+'|'+config.card_i
 const binding=({type,name,days,header,...rest})=>rest;
 const schoolTemplate={id:'day_shared_school',name:'Schultag',icon:'mdi:school',weekdays:[0,1,2,3,4],calendar_entity:'calendar.school',calendar_mode:'no_event',music_mode:'always',confirm_disable:true,revision:1,uses:1,used_by:[{name:'Maximilians Wecker',owner:'Maximilian'}]};catalog.shared_days=[schoolTemplate];
 const initialDays=[{...schoolTemplate,id:'schultag',template_id:schoolTemplate.id,template_revision:1,music_mode:'always',confirm_disable:true},{id:'wochenende',name:'Wochenende',icon:'mdi:weather-sunny',weekdays:[5,6],music_mode:'switchable',confirm_disable:false,calendar_entity:'',calendar_mode:'event'},{id:'ferien',name:'Ferien / schulfrei',icon:'mdi:palm-tree',weekdays:[0,1,2,3,4],music_mode:'switchable',confirm_disable:false,calendar_entity:'calendar.school',calendar_mode:'event'}].map(({revision,uses,...day})=>day);
-records.set(config.alarm_id,{exists:true,binding:binding(config),name:config.name,version:'1.15.0',days:initialDays,settings:clone(settings),revision:1});
+records.set(config.alarm_id,{exists:true,binding:binding(config),name:config.name,version:'1.16.0',days:initialDays,settings:clone(settings),revision:1});
 if(new URLSearchParams(location.search).has('execution_failure')){
  const execution_error={at:'2026-11-16T05:20:00+00:00',day_name:'Wochentag',phase:'sunrise',summary:'2 Weckaktionen fehlgeschlagen.',failures:[{name:'Ankleide',entity_id:'light.dress',action:'Sonnenaufgang',code:'timeout',message:'Das Gerät hat nicht rechtzeitig geantwortet.',error_type:'TimeoutError'},{name:'Bett',entity_id:'light.max',action:'Sonnenaufgang',code:'device_error',message:'Die Geräteintegration hat den Befehl nicht ausgeführt. Details im Home-Assistant-Protokoll prüfen.',error_type:'HomeAssistantError'}]};
  Object.assign(records.get(config.alarm_id),{error:execution_error.summary,execution_error,error_token:'a'.repeat(64)});
@@ -1423,7 +1432,7 @@ const makeHass=()=>({user:{id:user,is_admin:user==='admin'},connection,states:{}
  if(msg.action==='upcoming')return {types:Object.fromEntries(Object.entries(record.settings.types).map(([id,item])=>[id,{active:item.enabled&&Boolean(forecast[id]),label:'14.11. 06:00'}]))};
  if(msg.action==='get')return record&&record.binding.card_id===msg.card_id?clone(record):{exists:false,can_create:user==='admin',replaces_card:!!record};
  if(msg.action==='acknowledge_error'){if(user!=='admin')throw {code:'unauthorized',message:'Nur Administratoren'};if(fail)throw {code:'save_failed',message:'Speichern fehlgeschlagen'};if(record.error&&record.error_token!==msg.error_token)throw {code:'conflict',message:'Die Meldung wurde inzwischen aktualisiert.'};record.error='';record.execution_error=null;record.error_token=null;notify(msg.alarm_id);return clone(record);}
- if(msg.action==='create'){if(record?.binding.card_id===msg.config.card_id&&JSON.stringify(record.binding)!==JSON.stringify(binding(msg.config)))throw Error('Geräte sind festgelegt.');const next={exists:true,binding:binding(msg.config),name:msg.config.name,version:'1.15.0',days:clone(msg.config.days),settings:{...clone(settings),types:Object.fromEntries(msg.config.days.map(d=>[d.id,{...(clone(settings.types[d.id]||{time:'06:00',music:false,presets:[]})),enabled:false,music:d.music_mode==='always',calendar_mode:d.calendar_mode,sunrise_minutes:0}]))},revision:1};records.set(msg.config.alarm_id,next);dashboardRefs.add(msg.config.alarm_id+'|'+msg.config.card_id);sharedUpdate(next,msg.config.days);notify(msg.config.alarm_id);return clone(next);}
+ if(msg.action==='create'){if(record?.binding.card_id===msg.config.card_id&&JSON.stringify(record.binding)!==JSON.stringify(binding(msg.config)))throw Error('Geräte sind festgelegt.');const next={exists:true,binding:binding(msg.config),name:msg.config.name,version:'1.16.0',days:clone(msg.config.days),settings:{...clone(settings),types:Object.fromEntries(msg.config.days.map(d=>[d.id,{...(clone(settings.types[d.id]||{time:'06:00',music:false,presets:[]})),enabled:false,music:d.music_mode==='always',calendar_mode:d.calendar_mode,sunrise_minutes:0}]))},revision:1};records.set(msg.config.alarm_id,next);dashboardRefs.add(msg.config.alarm_id+'|'+msg.config.card_id);sharedUpdate(next,msg.config.days);notify(msg.config.alarm_id);return clone(next);}
  if(msg.action==='configure_days'||msg.action==='configure'){if(user!=='admin')throw Error('Keine Berechtigung');if(msg.revision!==record.revision)throw {code:'conflict',message:'Auf einem anderen Gerät geändert.'};const previous=record.settings.types,days=msg.days||msg.config.days;if(msg.config){record.binding=binding(msg.config);record.name=msg.config.name;}sharedUpdate(record,days);record.settings.types=Object.fromEntries(record.days.map(d=>[d.id,{...(previous[d.id]||{time:'06:00',enabled:false,music:d.music_mode==='always',presets:[],sunrise_minutes:0}),calendar_mode:d.calendar_mode}]));record.revision++;notify(msg.alarm_id||msg.config.alarm_id);return clone(record);}
  if(msg.action==='set_playback'){if(fail)throw Error('Speichern fehlgeschlagen');record.playback=clone(msg.playback);record.revision++;notify(msg.alarm_id);return clone(record);}
  if(msg.action==='set_enabled'){if(fail)throw {code:'save_failed',message:'Speichern fehlgeschlagen'};const day=record.days?.find(d=>d.id===msg.kind);if((day?.confirm_disable||msg.kind==='schultag')&&record.settings.types[msg.kind].enabled&&!msg.enabled&&!msg.confirm_disable?.includes(msg.kind))throw {code:'confirmation_required',message:'Ausschalten bitte bestätigen'};record.settings.types[msg.kind].enabled=msg.enabled;record.revision++;notify(msg.alarm_id);return clone(record);}
