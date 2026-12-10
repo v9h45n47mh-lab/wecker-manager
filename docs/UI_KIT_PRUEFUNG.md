@@ -1,4 +1,4 @@
-# UI-Kit-Prüfung für Wecker 1.16.0
+# UI-Kit-Prüfung für Wecker 1.16.1
 
 Die Skript- und Tagestypauswahl verwenden die gemeinsamen Auswahlfelder. Die drei optionalen Signalzeiten verwenden das Zeitfeld des UI Kits.
 

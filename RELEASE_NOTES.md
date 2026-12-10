@@ -1,3 +1,7 @@
+## 1.16.1
+
+Das Wecker-Setup zeigt die freigegebenen Lichtsignal-Skripte im Schritt Licht an.
+
 ## 1.16.0
 
 Lichtsignale für den Schultagswecker mit eigenem Skript und bis zu drei Uhrzeiten.

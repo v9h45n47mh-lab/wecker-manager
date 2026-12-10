@@ -1,4 +1,4 @@
-# Weckerkarte 1.16.0
+# Weckerkarte 1.16.1
 
 Für Lichtsignale und andere Automationen stehen pro Wecker und Tagestyp native HA-Binärsensoren zur Verfügung. Sie spiegeln **An/Aus** aus der Karte, auch für vorhandene Wecker von Maximilian und Paul. [Statusentitäten und YAML-Beispiele](STATUS_ENTITAETEN.md).
 
