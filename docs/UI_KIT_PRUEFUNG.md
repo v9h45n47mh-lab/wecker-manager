@@ -1,4 +1,4 @@
-# UI-Kit-Prüfung für Wecker 1.15.0
+# UI-Kit-Prüfung für Wecker 1.16.0
 
 Die neuen Statussensoren verwenden die native HA-Entitätsverwaltung und benötigen keine zusätzlichen Bedienelemente in der Weckerkarte. Die vorhandenen Karten, Dialoge und das eingebundene UI Kit bleiben unverändert; die Browserprüfung prüft weiterhin Desktop-/Mobilbreiten und beide Themes.
 

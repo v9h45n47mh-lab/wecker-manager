@@ -12,7 +12,7 @@ from .dashboard_usage import card_configs, saved_dashboards
 from .day_types import legacy_days, validate_days
 
 KEY = "pending_setups"
-CONFIG_FIELDS = ("alarm_id", "card_id", "owner_id", "speakers", "covers", "lights", "calendar_entity", "sunrise_minutes", "hue_scene", "name", "days")
+CONFIG_FIELDS = ("alarm_id", "card_id", "owner_id", "speakers", "covers", "lights", "calendar_entity", "sunrise_minutes", "hue_scene", "signal_day", "signal_script", "name", "days")
 
 
 def payload(config):
