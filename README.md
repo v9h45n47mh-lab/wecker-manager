@@ -2,7 +2,7 @@
 
 ![Wecker](custom_components/wecker_manager/brand/icon.png)
 
-Home-Assistant-Integration mit vollständig bearbeitbaren Weckerkarten und gemeinsamen Tagestypen. Version **1.14.1**, unverändertes **HA UI Kit 1.4.1**.
+Home-Assistant-Integration mit vollständig bearbeitbaren Weckerkarten und gemeinsamen Tagestypen. Version **1.15.0**, unverändertes **HA UI Kit 1.4.1**.
 
 Eigene Wecker verwenden ein gemeinsames Recht **Eigenen Wecker verwalten** für Ansicht und Änderungen. Eigentümer-, Geräte- und Kontoprüfungen bleiben zusätzlich wirksam; Verwaltung fremder Wecker bleibt separat.
 
@@ -14,6 +14,7 @@ Neue Gerätefehler erscheinen auch im HA-Protokoll. Bei Musikfehlern zeigen die 
 
 ## Funktionen
 
+- **Status für Automationen:** Jeder Wecker stellt pro Tagestyp einen automatisch aktualisierten Binärsensor bereit. `on` entspricht **An** auf der Karte, `off` entspricht **Aus**. Damit können Lichtsignale den jeweiligen Schultagswecker von Maximilian und Paul abfragen. Die Entitäten stehen unter **Einstellungen → Geräte & Dienste → Wecker → Entitäten**. [Anleitung und Beispiele](docs/STATUS_ENTITAETEN.md).
 - Eigene Tagestypen mit Namen, Symbolen, Wochentagen und optional einem Kalender. Im Setup festlegen: freie oder gebuchte Kalendertage; nur ganztägige Termine zählen.
 - Einen Tagestyp wie **Schultag** bei Maximilian anlegen und bei Paul aus dem gemeinsamen Katalog verwenden. Namen, Anzeigenamen, Symbole, Wochentage und Kalenderregeln werden gemeinsam gepflegt. Der Name identifiziert den Typ in der Verwaltung, der Anzeigename beschriftet die Karte. Uhrzeiten und Aktivierungen bleiben je Karte getrennt.
 - In der Tagestypenverwaltung **Musik** (immer an oder schaltbar) und **Ausschalten des Weckers** (direkt oder nach Bestätigung) vorgeben. Neue Übernahmen verwenden diese Vorgaben. Mit **Musik und Ausschaltverhalten auf bestehende Wecker übernehmen** werden sie ausdrücklich auch auf die aufgeführten Wecker angewendet; individuelle Änderungen je Karte bleiben möglich.

@@ -1,3 +1,12 @@
+# Wecker 1.15.0
+
+- **Weckerstatus für Lichtsignale:** Jede gespeicherte Weckerkarte erhält pro Tagestyp einen HA-Binärsensor. `on` entspricht **An** auf der Weckerkarte, `off` entspricht **Aus**. So können Automationen insbesondere Maximilians und Pauls Schultagswecker unabhängig voneinander abfragen.
+- Die Entitäten werden beim Start aus den vorhandenen Einstellungen erzeugt und bei Änderungen live aktualisiert. Neue Tagestypen werden automatisch ergänzt. Entfernte Typen oder Karten werden als nicht verfügbar angezeigt; derselbe Typ auf derselben Karte behält seine Entitätsidentität.
+- Unter **Einstellungen → Geräte & Dienste → Wecker → Entitäten** lassen sich die IDs kopieren oder beispielsweise in `binary_sensor.m_wecker_schultag_aktiv` und `binary_sensor.p_wecker_schultag_aktiv` umbenennen. Die Attribute enthalten außerdem die gewählte Uhrzeit `time` und die technischen Wecker-/Tagestypkennungen.
+- Der Status bildet den gespeicherten Schalter ab. Wochentags-, Kalender- und Ausführungsregeln entscheiden separat über einen konkreten Wecktermin. Der Sensor verändert keine Weckereinstellungen und führt keine Geräteaktionen aus. Fehlerdetails und Musikkontodaten werden nicht als Entitätsattribute veröffentlicht.
+
+**Update:** In HACS aktualisieren und Home Assistant neu starten. Vorhandene Wecker erhalten die Statussensoren automatisch. [Anleitung und Lichtsignal-Beispiele](docs/STATUS_ENTITAETEN.md).
+
 # Wecker 1.14.1
 
 - **Fehlgeschlagene Geräteaktionen werden jetzt im HA-Protokoll erfasst.** Bisher wurden abgefangene Fehler nur in der Karte gespeichert; der Hinweis auf zusätzliche Protokolldetails führte deshalb ins Leere. Jeder neue Fehler enthält dort Wecker-/Kartenkennung, Tagestyp, Phase, Gerät, Aktion und Fehlerklasse sowie die Aufrufstellen. Ungefilterte Fehlermeldungen und Zugangsdaten externer Dienste werden nicht protokolliert.
