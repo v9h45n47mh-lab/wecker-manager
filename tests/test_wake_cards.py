@@ -239,6 +239,28 @@ class WakeCardTests(IsolatedAsyncioTestCase):
         results=await asyncio.gather(*[self.wake.update_card(hass,owner,c['alarm_id'],c['card_id'],settings,data['revision']) for _ in range(2)],return_exceptions=True)
         self.assertEqual(sum(isinstance(r,Exception) for r in results),1)
 
+    async def test_school_signal_requires_todays_wake_and_starts_only_selected_script_once(self):
+        hass, entry, owner, admin, _, config, states, _ = self.fixture()
+        script = 'script.maximilian_lichtsignal'
+        states[script] = NS(entity_id=script, state='off', attributes={})
+        config.update(signal_script=script, signal_day='schultag')
+        data = await self.activate(hass, admin, config)
+        settings = deepcopy(data['settings'])
+        settings['signal_times'] = ['05:59', '06:00', '06:41']
+        await self.wake.update_card(hass, owner, config['alarm_id'], config['card_id'], settings, data['revision'])
+        later = self.now + timedelta(minutes=41)
+        record = entry.options['wake_cards'][config['alarm_id']]
+        self.assertFalse(self.wake.signal_due(record, 'schultag', later))
+        await self.wake.tick(hass, self.now)
+        record = entry.options['wake_cards'][config['alarm_id']]
+        self.assertFalse(self.wake.signal_due(record, 'schultag', self.now))
+        self.assertFalse(self.wake.signal_due(record, 'wochenende', later))
+        hass.services.async_call.reset_mock()
+        await self.wake.tick(hass, later)
+        await self.wake.tick(hass, later)
+        commands = [c.args for c in hass.services.async_call.await_args_list if c.args[0] != 'calendar']
+        self.assertEqual(commands, [('script', 'turn_on', {'entity_id': script})])
+
     async def test_school_weekend_holidays_and_unavailable_calendar_are_mutually_exclusive(self):
         hass,_,_,admin,_,c,states,_=self.fixture()
         data=await self.wake.create_card(hass,admin,c)

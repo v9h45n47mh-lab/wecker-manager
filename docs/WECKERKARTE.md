@@ -1,4 +1,4 @@
-# Weckerkarte 1.15.0
+# Weckerkarte 1.16.0
 
 Für Lichtsignale und andere Automationen stehen pro Wecker und Tagestyp native HA-Binärsensoren zur Verfügung. Sie spiegeln **An/Aus** aus der Karte, auch für vorhandene Wecker von Maximilian und Paul. [Statusentitäten und YAML-Beispiele](STATUS_ENTITAETEN.md).
 
@@ -129,3 +129,8 @@ Bei neuen Musikfehlern stehen zusätzlich Quelle, Titel und der fehlgeschlagene 
 Wird ein heutiger Wecker nach einem früheren Weckversuch auf eine andere Uhrzeit gestellt, wird dieser neue Termin berücksichtigt. Bei einer Weckzeit von 08:15 und zehn Minuten Sonnenaufgang liegen die neuen Lichtbefehle bei 08:05 und 08:15; die Rollladenfahrten liegen bei 08:15. Die 24-Stunden-Markierung sowie Light Manager und Shutter Manager verwenden dieselbe Vorschau. Wochentage, Aktivierung und Kalenderbedingungen gelten weiterhin.
 
 Beim Update bereinigt der Neustart alte Ausführungsvermerke, die einen noch bevorstehenden Termin blockieren. Es werden keine vergangenen Weckzeiten nachgeholt. Ein unveränderter Termin bleibt auch nach Neustart oder Zeitumstellung vor doppelter Ausführung geschützt. Änderungen an Lautstärke, Musik oder Schnellzeiten sowie Aus-/Einschalten planen einen erledigten Termin nicht nochmals ein.
+
+
+### Lichtsignale nach dem Schultagswecker
+
+Im Setup unter **Licht** für jede Karte das passende Skript und ihren Schultag-Tagestyp auswählen. In den Wecker-Einstellungen unter diesem Tagestyp bis zu drei feste Uhrzeiten eintragen. Das Skript startet nur nach einem an diesem Tag ausgelösten, weiterhin eingeschalteten Schultagswecker. Wochentage und Kalenderregeln müssen gelten. Zeiten vor oder genau zur Weckzeit werden übersprungen. Abschließend die bisherigen separaten Zeitautomationen für die Lichtsignale deaktivieren und die Skripte behalten.

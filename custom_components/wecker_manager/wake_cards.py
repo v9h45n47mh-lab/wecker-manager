@@ -152,7 +152,7 @@ def allowed_entity(hass, owner, caller, entity_id, domain, *, control=True):
 
 
 def binding_signature(binding):
-    return {**{key: binding.get(key) for key in ("card_id", "alarm_id", "owner_id", "speakers", "covers", "lights", "calendar_entity", "sunrise_minutes")}, "hue_scene": binding.get("hue_scene", "")}
+    return {**{key: binding.get(key) for key in ("card_id", "alarm_id", "owner_id", "speakers", "covers", "lights", "calendar_entity", "sunrise_minutes")}, "signal_script": binding.get("signal_script", ""), "signal_day": binding.get("signal_day", ""), "hue_scene": binding.get("hue_scene", "")}
 
 
 def checked_hue_scene(hass, owner, caller, scene_id, lights):
@@ -378,9 +378,16 @@ def default_settings(hass, alarm_id):
 def validate_settings(raw, days=None):
     days = legacy_days() if days is None else days
     day_map = {item["id"]: item for item in days}
-    if not isinstance(raw, dict) or not {"volume", "types"} <= set(raw) or set(raw) - {"volume", "types", "sunrise_minutes"} or not isinstance(raw["types"], dict) or set(raw["types"]) != set(day_map):
+    if not isinstance(raw, dict) or not {"volume", "types"} <= set(raw) or set(raw) - {"volume", "types", "sunrise_minutes", "signal_times"} or not isinstance(raw["types"], dict) or set(raw["types"]) != set(day_map):
         raise AccessError("invalid_config", "Nur Weckzeiten, Schnellzeiten, Musikschalter, Lautstärke und Sonnenaufgang sind änderbar.")
     result = {"volume": integer(raw["volume"], 5, 15), "types": {}, "sunrise_minutes": integer(raw.get("sunrise_minutes", 0), 0, 30)}
+    if "signal_times" in raw:
+        times = raw["signal_times"]
+        if (not isinstance(times, list) or len(times) > 3
+                or any(not isinstance(t, str) or not TIME.fullmatch(t) for t in times)
+                or len(set(times)) != len(times)):
+            raise AccessError("invalid_config", "Bitte bis zu drei unterschiedliche Lichtsignalzeiten im Format HH:MM wählen.")
+        result["signal_times"] = sorted(times)
     for kind, day in day_map.items():
         item = raw["types"][kind]
         if not isinstance(item, dict) or not {"time", "enabled", "music", "presets"} <= set(item) or set(item) - {"time", "enabled", "music", "presets", "calendar_mode", "sunrise_minutes"}:
@@ -417,8 +424,8 @@ async def catalog(hass, caller, owner_id=None, *, refresh_usage=False):
     owner = await hass.auth.async_get_user(owner_id) if owner_id else caller
     if not owner or not owner.is_active or owner.system_generated:
         raise AccessError("unauthorized", "Bitte ein aktives Musikkonto wählen.")
-    devices = {kind: [] for kind in ("speakers", "covers", "lights", "calendars")}
-    domains = {"media_player": "speakers", "cover": "covers", "light": "lights", "calendar": "calendars"}
+    devices = {kind: [] for kind in ("speakers", "covers", "lights", "calendars", "scripts")}
+    domains = {"media_player": "speakers", "cover": "covers", "light": "lights", "calendar": "calendars", "script": "scripts"}
     for state in hass.states.async_all():
         domain = state.entity_id.partition(".")[0]
         if domain not in domains:
@@ -635,7 +642,7 @@ async def delete_card(hass, caller, alarm_id, card_id, revision):
 
 async def create_card(hass, caller, config, *, reconfigure=False, revision=None, confirm_disable=None, validate_only=False, setup_id=None):
     require_admin(caller,hass)
-    if not isinstance(config, dict) or set(config) - {"card_id", "alarm_id", "owner_id", "speakers", "covers", "lights", "calendar_entity", "sunrise_minutes", "replace_automation", "days", "name", "hue_scene"}:
+    if not isinstance(config, dict) or set(config) - {"card_id", "alarm_id", "owner_id", "speakers", "covers", "lights", "calendar_entity", "sunrise_minutes", "signal_script", "signal_day", "replace_automation", "days", "name", "hue_scene"}:
         raise AccessError("invalid_config", "Die Kartenkonfiguration ist ungültig.")
     card_id, alarm_id = identifier(config.get("card_id")), identifier(config.get("alarm_id"))
     entry = entry_for(hass)
@@ -718,6 +725,13 @@ async def create_card(hass, caller, config, *, reconfigure=False, revision=None,
         settings = deepcopy(existing["settings"]) if existing else default_settings(hass, alarm_id)
         settings["sunrise_minutes"] = (sunrise_minutes(existing) if existing else sunrise) if checked_lights else 0
         days = validate_days(config.get("days", day_definitions(existing) if existing else legacy_days(calendar)))
+        script = config.get("signal_script", "")
+        signal_day = config.get("signal_day", "")
+        if script or signal_day:
+            if signal_day not in [day["id"] for day in days]:
+                raise AccessError("invalid_config", "Bitte den Schultag für das Lichtsignal wählen.")
+            allowed_entity(hass, owner, caller, script, "script")
+            binding.update(signal_day=signal_day, signal_script=script)
         for day in days:
             if day["calendar_entity"]:
                 allowed_entity(hass, owner, caller, day["calendar_entity"], "calendar", control=False)
@@ -1054,6 +1068,16 @@ def day_matches(hass, record, kind, when):
     return cached["event"] == (day["calendar_mode"] == "event")
 
 
+def signal_due(record, kind, when):
+    binding = record["binding"]
+    if not binding.get("signal_script") or binding.get("signal_day") != kind:
+        return False
+    clock = when.strftime("%H:%M")
+    return (clock in record["settings"].get("signal_times", [])
+            and clock > record["settings"]["types"][kind]["time"]
+            and bool(record.get("runs", {}).get(f"{when.date().isoformat()}/{kind}/wake")))
+
+
 def due_phases(hass, record, when, errors=None):
     result = []
     for day in day_definitions(record):
@@ -1064,6 +1088,8 @@ def due_phases(hass, record, when, errors=None):
         try:
             if settings["time"] == when.strftime("%H:%M") and day_matches(hass, record, kind, when):
                 result.append((kind, "wake", when.date().isoformat()))
+            if signal_due(record, kind, when) and day_matches(hass, record, kind, when):
+                result.append((kind, "signal-" + when.strftime("%H:%M"), when.date().isoformat()))
             sunrise = sunrise_minutes(record, kind)
             if record["binding"]["lights"] and sunrise:
                 target = when + timedelta(minutes=sunrise)
@@ -1193,7 +1219,7 @@ async def execute(hass, entry, record, owner, kind, phase):
         tasks.append(task)
 
     scene_id = binding.get("hue_scene", "")
-    covered = hue_scenes.covered_lights(hass, binding["lights"], scene_id) if scene_id else set()
+    covered = hue_scenes.covered_lights(hass, binding["lights"], scene_id) if scene_id and not phase.startswith("signal-") else set()
 
     async def light_action(item):
         state = allowed_entity(hass, owner, None, item["entity_id"], "light")
@@ -1243,19 +1269,27 @@ async def execute(hass, entry, record, owner, kind, phase):
             data["transition"] = sunrise_minutes(record, kind) * 60 - 1
         await hass.services.async_call("scene", "turn_on", data, blocking=True, context=context)
 
-    for item in binding["lights"]:
-        if not covered or item["entity_id"] not in covered:
-            action = "Sonnenaufgang" if phase == "sunrise" else "Hue-Szene anwenden" if item.get("hue_scene") else "Licht einschalten"
-            add_action(item["entity_id"], action, light_action(item))
-    if scene_id:
-        add_action(scene_id, "Sonnenaufgang mit Hue-Szene" if phase == "sunrise" else "Hue-Szene aktivieren", scene_action())
-    if phase == "wake":
-        for item in binding["covers"]:
-            add_action(item["entity_id"], "Rollladen fahren", cover_action(item))
-        if record["settings"]["types"][kind]["music"]:
-            for source in binding["speakers"]:
-                diagnostics = {}
-                add_action(source, "Weckmusik starten", play_speaker(hass, entry, record, owner, source, diagnostics), diagnostics)
+    async def signal_action():
+        script = binding["signal_script"]
+        allowed_entity(hass, owner, None, script, "script")
+        await hass.services.async_call("script", "turn_on", {"entity_id": script}, blocking=True, context=context)
+
+    if phase.startswith("signal-"):
+        add_action(binding["signal_script"], "Lichtsignal starten", signal_action())
+    else:
+        for item in binding["lights"]:
+            if not covered or item["entity_id"] not in covered:
+                action = "Sonnenaufgang" if phase == "sunrise" else "Hue-Szene anwenden" if item.get("hue_scene") else "Licht einschalten"
+                add_action(item["entity_id"], action, light_action(item))
+        if scene_id:
+            add_action(scene_id, "Sonnenaufgang mit Hue-Szene" if phase == "sunrise" else "Hue-Szene aktivieren", scene_action())
+        if phase == "wake":
+            for item in binding["covers"]:
+                add_action(item["entity_id"], "Rollladen fahren", cover_action(item))
+            if record["settings"]["types"][kind]["music"]:
+                for source in binding["speakers"]:
+                    diagnostics = {}
+                    add_action(source, "Weckmusik starten", play_speaker(hass, entry, record, owner, source, diagnostics), diagnostics)
     results = await asyncio.gather(*tasks, return_exceptions=True)
     for result in results:
         if isinstance(result, asyncio.CancelledError):
@@ -1330,7 +1364,7 @@ async def tick(hass, when):
         try:
             _, record, owner = await checked_record(hass, None, alarm_id, card_id)
             await stop_due(hass, entry, alarm_id, record, owner)
-            candidates = any(item.get("enabled") and (item["time"] == when.strftime("%H:%M") or sunrise_minutes(record, kind) and item["time"] == (when + timedelta(minutes=sunrise_minutes(record, kind))).strftime("%H:%M")) for kind, item in record["settings"]["types"].items())
+            candidates = any(item.get("enabled") and (item["time"] == when.strftime("%H:%M") or signal_due(record, kind, when) or sunrise_minutes(record, kind) and item["time"] == (when + timedelta(minutes=sunrise_minutes(record, kind))).strftime("%H:%M")) for kind, item in record["settings"]["types"].items())
             if candidates:
                 await prepare_calendars(hass, record, owner, when, force=True)
             calendar_errors = []

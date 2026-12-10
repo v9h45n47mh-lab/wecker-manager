@@ -1,3 +1,7 @@
+## 1.16.0
+
+Lichtsignale für den Schultagswecker mit eigenem Skript und bis zu drei Uhrzeiten.
+
 # Wecker 1.15.0
 
 - **Weckerstatus für Lichtsignale:** Jede gespeicherte Weckerkarte erhält pro Tagestyp einen HA-Binärsensor. `on` entspricht **An** auf der Weckerkarte, `off` entspricht **Aus**. So können Automationen insbesondere Maximilians und Pauls Schultagswecker unabhängig voneinander abfragen.
